@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orbit-ops
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: orbit-ops}
+  template:
+    metadata:
+      labels: {app: orbit-ops}
+    spec:
+      containers:
+        - name: api
+          image: orbit-ops:latest
+          ports: [{containerPort: 8000}]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: orbit-ops-db, key: url}
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orbit-ops
+spec:
+  selector: {app: orbit-ops}
+  ports: [{port: 80, targetPort: 8000}]
