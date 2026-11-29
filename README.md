@@ -13,6 +13,7 @@ the kind of software used to operate a satellite network and automate mission co
 | Catalogue | `POST/GET /satellites`, `/ground-stations` | TLEs are validated by SGP4 on the way in (422 on bad input, 409 on duplicates) |
 | Pass prediction | `GET /passes` | SGP4 -> TEME to ECEF (GMST) -> WGS-84 station frame -> elevation; AOS/LOS interpolated to the mask |
 | Contact planning | `POST /schedule`, `GET /contacts` | Greedy plan by priority, then elevation. One satellite per station, one station per satellite, configurable turnaround guard time |
+| TLE staleness | `/passes`, `/schedule` | Passes carry `tle_age_days`; `/schedule` skips satellites whose element set is older than `max_tle_age_days` (default 30) and lists them in `stale_satellites` |
 | Telemetry | `POST /telemetry`, `GET /telemetry/{id}` | Batch ingest, idempotent on (satellite, timestamp), future timestamps rejected |
 | Alerts | `GET /alerts` | Per-metric limits produce `warning` / `critical` alerts |
 
@@ -20,7 +21,7 @@ the kind of software used to operate a satellite network and automate mission co
 
 ```bash
 pip install -r requirements-dev.txt
-pytest --cov=orbit                     # 29 tests, no network needed
+pytest --cov=orbit                     # 34 tests, no network needed
 DATABASE_URL=sqlite:///orbit.db uvicorn orbit.main:app --reload     # docs at /docs
 docker compose up --build              # API + PostgreSQL
 kubectl apply -f k8s/deployment.yaml   # expects a Secret named orbit-ops-db with key `url`

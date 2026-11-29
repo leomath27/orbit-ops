@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .db import Base, make_engine, make_session_factory
-from .propagate import find_passes, parse_tle
+from .propagate import find_passes, parse_tle, tle_age_days
 from .scheduler import Candidate, plan_contacts
 from .telemetry import check
 from .timeutil import as_utc, utcnow
@@ -85,18 +85,25 @@ def create_app(database_url: str | None = None) -> FastAPI:
         from datetime import datetime
         sat, st = sat_or_404(db, satellite_id), station_or_404(db, station_id)
         t0 = as_utc(datetime.fromisoformat(start.replace("Z", "+00:00"))) if start else utcnow()
-        found = find_passes(parse_tle(sat.tle_line1, sat.tle_line2), st.latitude_deg,
-                            st.longitude_deg, st.altitude_m, t0, hours, st.min_elevation_deg)
+        satrec = parse_tle(sat.tle_line1, sat.tle_line2)
+        age = round(tle_age_days(satrec, t0), 2)
+        found = find_passes(satrec, st.latitude_deg, st.longitude_deg, st.altitude_m, t0, hours,
+                            st.min_elevation_deg)
         return [schemas.PassOut(satellite_id=sat.id, station_id=st.id, aos=p.aos, los=p.los,
-                                duration_s=p.duration_s, max_elevation_deg=p.max_elevation_deg)
+                                duration_s=p.duration_s, max_elevation_deg=p.max_elevation_deg,
+                                tle_age_days=age)
                 for p in found]
 
     @app.post("/schedule", response_model=schemas.PlanOut)
     def schedule(req: schemas.PlanRequest, db: Session = Depends(get_db)):
         cands: list[Candidate] = []
+        stale: list[int] = []
         for sid in req.satellite_ids:
             sat = sat_or_404(db, sid)
             satrec = parse_tle(sat.tle_line1, sat.tle_line2)
+            if abs(tle_age_days(satrec, req.start)) > req.max_tle_age_days:
+                stale.append(sat.id)  # a stale element set would give confidently wrong pass times
+                continue
             for tid in req.station_ids:
                 st = station_or_404(db, tid)
                 for p in find_passes(satrec, st.latitude_deg, st.longitude_deg, st.altitude_m,
@@ -110,7 +117,8 @@ def create_app(database_url: str | None = None) -> FastAPI:
         reasons: dict[str, int] = {}
         for _, why in rejected:
             reasons[why] = reasons.get(why, 0) + 1
-        return schemas.PlanOut(scheduled=rows, rejected=len(rejected), reasons=reasons)
+        return schemas.PlanOut(scheduled=rows, rejected=len(rejected), reasons=reasons,
+                               stale_satellites=stale)
 
     @app.get("/contacts", response_model=list[schemas.ContactOut])
     def contacts(station_id: int | None = None, db: Session = Depends(get_db)):

@@ -35,6 +35,13 @@ def parse_tle(line1: str, line2: str) -> Satrec:
     return sat
 
 
+def tle_age_days(sat: Satrec, at: datetime) -> float:
+    """Days between the TLE epoch and `at` (positive when the TLE is older than `at`)."""
+    at = as_utc(at)
+    jd_at, fr_at = jday(at.year, at.month, at.day, at.hour, at.minute, at.second + at.microsecond / 1e6)
+    return (jd_at - sat.jdsatepoch) + (fr_at - sat.jdsatepochF)
+
+
 def station_ecef_km(lat_deg: float, lon_deg: float, alt_m: float) -> np.ndarray:
     lat, lon, h = np.radians(lat_deg), np.radians(lon_deg), alt_m / 1000.0
     n = WGS84_A_KM / np.sqrt(1 - WGS84_E2 * np.sin(lat) ** 2)
