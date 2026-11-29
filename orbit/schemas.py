@@ -37,6 +37,7 @@ class PassOut(BaseModel):
     los: datetime
     duration_s: float
     max_elevation_deg: float
+    tle_age_days: float | None = None  # prediction quality drops as the element set ages
 
 
 class PlanRequest(BaseModel):
@@ -45,6 +46,7 @@ class PlanRequest(BaseModel):
     start: datetime
     hours: float = Field(default=24, gt=0, le=168)
     guard_s: float = Field(default=60, ge=0, le=600)
+    max_tle_age_days: float = Field(default=30, gt=0, le=365)  # older element sets are skipped
 
     @field_validator("start")
     @classmethod
@@ -66,6 +68,7 @@ class PlanOut(BaseModel):
     scheduled: list[ContactOut]
     rejected: int
     reasons: dict[str, int]
+    stale_satellites: list[int] = []
 
 
 class TelemetryIn(BaseModel):
