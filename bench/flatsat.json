@@ -1,0 +1,16 @@
+{
+  "satellite_id": 1,
+  "period_s": 1.0,
+  "batch_size": 10,
+  "channels": {
+    "battery_v":     {"daqmx": "cDAQ1Mod1/ai0", "kind": "voltage", "min_val": 0, "max_val": 10,
+                      "gain": 1.0, "flexlogger": "Battery_V"},
+    "temp_c":        {"daqmx": "cDAQ1Mod2/ai0", "kind": "thermocouple", "tc_type": "K", "min_val": -40, "max_val": 120,
+                      "flexlogger": "Panel_Temp_C"},
+    "bus_current_a": {"daqmx": "cDAQ1Mod1/ai1", "kind": "voltage", "min_val": -1, "max_val": 1,
+                      "gain": 10.0, "flexlogger": "Bus_Current_A"}
+  },
+  "faults": [
+    {"metric": "battery_v", "at_s": 30, "duration_s": 10, "value": 5.6}
+  ]
+}

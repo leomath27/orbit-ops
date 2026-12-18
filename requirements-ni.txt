@@ -1,0 +1,4 @@
+-r requirements.txt
+# Flatsat bench on NI hardware (Windows with NI-DAQmx / FlexLogger installed)
+nidaqmx>=1.0
+niflexlogger-automation>=1.0
