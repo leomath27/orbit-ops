@@ -21,7 +21,7 @@ the kind of software used to operate a satellite network and automate mission co
 
 ```bash
 pip install -r requirements-dev.txt
-pytest --cov=orbit                     # 34 tests, no network needed
+pytest --cov=orbit                     # 47 tests, no network needed
 DATABASE_URL=sqlite:///orbit.db uvicorn orbit.main:app --reload     # docs at /docs
 docker compose up --build              # API + PostgreSQL
 kubectl apply -f k8s/deployment.yaml   # expects a Secret named orbit-ops-db with key `url`
@@ -36,6 +36,32 @@ curl -X POST localhost:8000/ground-stations -H 'Content-Type: application/json' 
   -d '{"name":"Ottawa","latitude_deg":45.4215,"longitude_deg":-75.6972,"altitude_m":70}'
 curl 'localhost:8000/passes?satellite_id=1&station_id=1&start=2019-12-10T00:00:00Z&hours=24'
 ```
+
+## Flatsat bench (NI-DAQmx / NI FlexLogger)
+
+`orbit/bench/` streams real hardware into the same telemetry pipeline: a flatsat (the avionics laid out on a
+bench) is read through **NI-DAQmx** (thermocouples on an NI-9211, voltages on an NI-9201 or USB DAQ) or from a
+running **NI FlexLogger** project through its Python Automation API, timestamped in UTC and posted to
+`POST /telemetry`, so limit checking and alerts run on bench data exactly as on orbit data.
+
+```
+ battery / panel thermocouple / bus shunt ──► cDAQ (NI-9201, NI-9211) ──► NI-DAQmx ─┐
+                                                       └──► FlexLogger (TDMS log) ──┴─► orbit.bench ──► POST /telemetry ──► alerts
+```
+
+* Channel map, scaling (dividers, shunts) and simulator faults live in `bench/flatsat.json`.
+* Store-and-forward: if the API is down, samples are buffered (bounded) and resent; ingest is idempotent, so replays never duplicate.
+* `--source sim` runs a simulated flatsat (orbit power/thermal cycle + an injected undervoltage fault) with no hardware.
+
+```bash
+uvicorn orbit.main:app &                                              # API
+python -m orbit.bench --config bench/flatsat.json --source sim --seconds 45     # injected 5.6 V fault -> 10 critical alerts
+python -m orbit.bench --config bench/flatsat.json --source daqmx                # NI hardware (Windows, NI-DAQmx)
+python -m orbit.bench --config bench/flatsat.json --source flexlogger           # FlexLogger open with the bench project
+```
+
+NI extras: `pip install -r requirements-ni.txt`. The NI sources are tested against fake `nidaqmx` /
+`flexlogger` modules in CI; hardware runs are still to be done.
 
 ## Testing approach
 
